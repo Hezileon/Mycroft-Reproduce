@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python -m py_compile workloads/train_toy_gpt.py)",
+      "Bash(python -m py_compile tools/summarize_run.py)",
+      "Bash(bash -n /home/hezi/26spring/nccl-training/nccl-observability-harness/scripts/check_env.sh)",
+      "Bash(bash -n /home/hezi/26spring/nccl-training/nccl-observability-harness/scripts/run_local.sh)",
+      "Bash(bash -n /home/hezi/26spring/nccl-training/nccl-observability-harness/scripts/run_ddp.sh)"
+    ]
+  }
+}

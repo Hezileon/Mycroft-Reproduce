@@ -1,0 +1,47 @@
+# =============================================================================
+# local_quick.yaml — 本机快速 smoke test
+#
+# 用途：在单卡（WSL2 / 本地 Linux）上验证 workload 能正确运行。
+#       DDP 以 nproc_per_node=1 初始化，通信退化但不跳过逻辑。
+#
+# 预期运行时间：< 2 分钟（RTX 5060 参考值）
+# =============================================================================
+
+# ---- Model ----------------------------------------------------------------
+model:
+  vocab_size: 32000     # 词汇表大小（与 tokenizer 对齐，这里仅占位）
+  seq_len: 256            # 每个 sample 的 token 数
+  hidden_size: 512        # transformer hidden dim
+  num_layers: 4           # transformer block 层数
+  num_heads: 8            # 注意 head 数（hidden_size 必须能被 num_heads 整除）
+  dropout: 0.1            # attention + FFN dropout
+
+# ---- Training loop ---------------------------------------------------------
+train:
+  batch_size: 2           # 每 GPU 的 micro batch size
+  steps: 20               # 总训练步数（smoke test 不用太多）
+  lr: 0.0003              # 学习率
+  grad_clip: 1.0          # gradient clipping 阈值
+  log_interval: 1         # 每隔多少 step 打印一次 loss
+
+# ---- Runtime ---------------------------------------------------------------
+runtime:
+  mixed_precision: false  # 单卡 smoke test 不需要混合精度
+  num_workers: 0          # DataLoader worker 数（0 = 主进程加载）
+  seed: 42                # 全局随机种子（保证可复现）
+  cuda_graphs: false      # 不使用 CUDA graphs（兼容性更好）
+
+# ---- NCCL / Distributed ----------------------------------------------------
+# 这些变量由 run script 注入为环境变量，在此仅作为文档和默认值。
+nccl:
+  debug: INFO                       # NCCL_DEBUG 级别：INFO | WARN | TRACE
+  debug_subsys: INIT                # NCCL_DEBUG_SUBSYS：子模块过滤。单卡下 INIT 足够。
+  ib_disabled: 1                    # NCCL_IB_DISABLE：本机无 InfiniBand，明确禁用
+  socket_ifname: lo                 # NCCL_SOCKET_IFNAME：本机单卡用 loopback
+  p2p_disable: 0                    # 不禁用 P2P（单卡无意义但保留）
+
+# ---- Profiler Plugin（未来扩展）---------------------------------------------
+# 当 NCCL Profiler Plugin .so 可用时，取消注释以下两行：
+# profiler:
+#   plugin_path: /path/to/libnccl_profiler_plugin.so
+#   trace_dir: traces                 # 相对于 run 目录的子目录

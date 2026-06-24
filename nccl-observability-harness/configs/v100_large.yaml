@@ -1,0 +1,48 @@
+# =============================================================================
+# v100_large.yaml — V100 较大规模实验
+#
+# 用途：在 8 卡 V100 单机上压测 DDP 通信，产生足够的 trace 数据供
+#       NCCL Profiler Plugin 恢复和分析。
+#
+# 注意：本 config 只适用于 8 卡单机（或至少 8 卡可用）。
+#       如果 GPU 数不足或跨机，请先调整 train.batch_size 或使用 v100_base.yaml。
+#
+# 预期运行时间：~10-15 分钟（8×V100 参考值）
+# =============================================================================
+
+# ---- Model ----------------------------------------------------------------
+model:
+  vocab_size: 32000
+  seq_len: 512
+  hidden_size: 1024       # 更大的模型 → 更大的梯度 → 更多通信量
+  num_layers: 8
+  num_heads: 16
+  dropout: 0.1
+
+# ---- Training loop ---------------------------------------------------------
+train:
+  batch_size: 8
+  steps: 200              # 更多 step 来观察 warmup 后的稳态通信
+  lr: 0.0003
+  grad_clip: 1.0
+  log_interval: 10
+
+# ---- Runtime ---------------------------------------------------------------
+runtime:
+  mixed_precision: true
+  num_workers: 4
+  seed: 42
+  cuda_graphs: false
+
+# ---- NCCL / Distributed ----------------------------------------------------
+nccl:
+  debug: WARN
+  debug_subsys: INIT,GRAPH
+  ib_disabled: 1
+  socket_ifname: eth0
+  p2p_disable: 0
+
+# ---- Profiler Plugin（未来扩展）---------------------------------------------
+# profiler:
+#   plugin_path: /path/to/libnccl_profiler_plugin.so
+#   trace_dir: traces

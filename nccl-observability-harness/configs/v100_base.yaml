@@ -1,0 +1,54 @@
+# =============================================================================
+# v100_base.yaml — V100 多卡基础实验
+#
+# 用途：在 4 卡 V100（32GB）单机上验证 DDP 通信和 NCCL Profiler 恢复效果。
+#       这是从 local_quick 升级到多卡的第一站。
+#
+# 预期运行时间：~5 分钟（4× V100 参考值，取决于模型大小）
+#
+# 迁移检查清单（上 V100 前必读）：
+#   1. bash scripts/check_env.sh              → 环境自检
+#   2. nvidia-smi topo -m                     → 检查 GPU 拓扑（NVLink 连接）
+#   3. 确认 PyTorch >= 2.0 且 CUDA >= 11.8
+#   4. 确认 NCCL 版本 >= 2.18（如需 profiler plugin）
+# =============================================================================
+
+# ---- Model ----------------------------------------------------------------
+model:
+  vocab_size: 32000
+  seq_len: 512            # 比 local_quick 大一倍，增加计算密度
+  hidden_size: 768        # 中等规模 transformer
+  num_layers: 6
+  num_heads: 12
+  dropout: 0.1
+
+# ---- Training loop ---------------------------------------------------------
+train:
+  batch_size: 8           # V100 32GB 可以承受更大的 batch
+  steps: 100              # 足够的 step 来观察通信模式
+  lr: 0.0003
+  grad_clip: 1.0
+  log_interval: 10
+
+# ---- Runtime ---------------------------------------------------------------
+runtime:
+  mixed_precision: true   # V100 有 Tensor Core，FP16 显著加速
+  num_workers: 2          # 多 GPU 时 DataLoader 预取有帮助
+  seed: 42
+  cuda_graphs: false
+
+# ---- NCCL / Distributed ----------------------------------------------------
+# 以下值针对典型的 4×V100 单机（NVLink 互联）场景。
+# 如果你的集群拓扑不同，请先运行 check_env.sh 并阅读 NCCL 官方文档。
+nccl:
+  debug: WARN                       # 多卡下 INFO 输出可能很冗长，WARN 更实用
+  debug_subsys: INIT,GRAPH          # 关注初始化 + graph 生成（首次多卡运行建议保留）
+  ib_disabled: 1                    # 单机内无 InfiniBand
+  socket_ifname: eth0               # 默认网络接口（可能需要改为 ib0 / bond0）
+  p2p_disable: 0                    # 保留 P2P，让 NCCL 利用 NVLink
+
+# ---- Profiler Plugin（未来扩展）---------------------------------------------
+# 环境就绪后取消注释：
+# profiler:
+#   plugin_path: /path/to/libnccl_profiler_plugin.so
+#   trace_dir: traces
